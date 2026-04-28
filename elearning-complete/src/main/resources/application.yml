@@ -1,0 +1,61 @@
+spring:
+  application:
+    name: elearning-platform
+
+  datasource:
+    url: jdbc:mysql://localhost:3306/elearning?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+    username: elearning
+    password: elearning123
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 5
+      connection-timeout: 20000
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQL8Dialect
+        format_sql: true
+    show-sql: false
+    open-in-view: false
+
+  thymeleaf:
+    prefix: classpath:/templates/
+    suffix: .html
+    cache: false
+    encoding: UTF-8
+
+  web:
+    resources:
+      static-locations: classpath:/static/
+      add-mappings: true
+
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
+
+  mail:
+    host: localhost
+    port: 25
+    properties:
+      mail.smtp.auth: false
+      mail.smtp.starttls.enable: false
+
+server:
+  port: 8080
+
+app:
+  jwtSecret: mySecretKeyForJWTTokenGenerationAndValidationPleaseChangeIt123456789
+  jwtExpirationMs: 86400000
+
+file:
+  upload-dir: ./uploads
+
+logging:
+  level:
+    root: INFO
+    com.elearning: DEBUG

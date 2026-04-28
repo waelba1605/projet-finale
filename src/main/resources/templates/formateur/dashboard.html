@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="fr">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Espace Formateur — EduFST</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
+  <link th:href="@{/css/main.css}" rel="stylesheet">
+</head>
+<body>
+<aside class="sidebar">
+  <div class="sidebar-brand"><h5>EduFST</h5><small>Espace Formateur</small></div>
+  <div id="sidebar-user"></div>
+  <nav class="sidebar-nav">
+    <div class="sidebar-section-title">Navigation</div>
+    <a href="/formateur/dashboard" class="sidebar-link"><i class="bi bi-speedometer2"></i>Tableau de bord</a>
+    <div class="sidebar-section-title">Mes cours</div>
+    <a href="#mes-cours" class="sidebar-link"><i class="bi bi-collection"></i>Mes cours</a>
+    <a href="/formateur/course/new" class="sidebar-link"><i class="bi bi-plus-circle"></i>Créer un cours</a>
+    <a href="/formateur/module-manage" class="sidebar-link"><i class="bi bi-bookmark"></i>Gérer modules</a>
+    <a href="/formateur/course-manage" class="sidebar-link"><i class="bi bi-pencil"></i>Éditer cours</a>
+    <div class="sidebar-section-title">Statistiques</div>
+    <a href="#stats" class="sidebar-link"><i class="bi bi-graph-up"></i>Inscrits & Progression</a>
+    <div class="sidebar-section-title">Compte</div>
+    <a href="#" class="sidebar-link" onclick="Auth.logout()"><i class="bi bi-box-arrow-right"></i>Déconnexion</a>
+  </nav>
+</aside>
+
+<div class="page-with-sidebar">
+  <div class="page-header d-flex align-items-center justify-content-between">
+    <div><h4 id="welcome-msg">Tableau de bord Formateur</h4><p class="text-muted mb-0 small">Gérez vos cours et suivez la progression de vos apprenants</p></div>
+    <a href="/formateur/course/new" class="btn btn-primary"><i class="bi bi-plus me-1"></i>Créer un cours</a>
+  </div>
+  <div class="content-area">
+    <!-- STATS -->
+    <div class="row g-3 mb-4">
+      <div class="col-6 col-lg-3"><div class="stat-card"><div class="stat-icon purple"><i class="bi bi-collection"></i></div><div><div class="stat-value" id="s-courses">—</div><div class="stat-label">Mes cours</div></div></div></div>
+      <div class="col-6 col-lg-3"><div class="stat-card"><div class="stat-icon blue"><i class="bi bi-people"></i></div><div><div class="stat-value" id="s-students">—</div><div class="stat-label">Total inscrits</div></div></div></div>
+      <div class="col-6 col-lg-3"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-check-circle"></i></div><div><div class="stat-value" id="s-published">—</div><div class="stat-label">Cours publiés</div></div></div></div>
+      <div class="col-6 col-lg-3"><div class="stat-card"><div class="stat-icon orange"><i class="bi bi-bar-chart"></i></div><div><div class="stat-value" id="s-avg">—%</div><div class="stat-label">Progression moy.</div></div></div></div>
+    </div>
+
+    <!-- MES COURS -->
+    <div id="mes-cours" class="mb-5">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="fw-700 mb-0">Mes cours</h5>
+      </div>
+      <div id="courses-list"><div class="text-center py-5"><div class="spinner-border text-primary"></div></div></div>
+    </div>
+
+    <!-- INSCRITS -->
+    <div id="stats" class="mb-5">
+      <h5 class="fw-700 mb-3">Inscrits par cours</h5>
+      <div class="table-card">
+        <table class="table">
+          <thead><tr><th>Cours</th><th>Apprenants inscrits</th><th>Progression moyenne</th><th>Cours publié</th><th>Actions</th></tr></thead>
+          <tbody id="enrollments-table"><tr><td colspan="5" class="text-center py-4"><div class="spinner-border spinner-border-sm text-primary"></div></td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- DELETE MODAL -->
+<div class="modal fade" id="deleteModal" tabindex="-1">
+  <div class="modal-dialog modal-sm">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title">Confirmer la suppression</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">Voulez-vous vraiment supprimer ce cours ? Cette action est irréversible.</div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Annuler</button>
+        <button type="button" class="btn btn-danger btn-sm" id="confirm-delete-btn">Supprimer</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script th:src="@{/js/app.js}"></script>
+<script>
+Auth.requireAuth('INSTRUCTOR');
+let myCourses = [];
+
+async function loadDashboard() {
+  const user = Auth.getUser();
+  document.getElementById('welcome-msg').textContent = 'Bonjour, ' + user.firstName + ' !';
+  UI.initSidebar('/formateur/dashboard');
+  try {
+    myCourses = await Http.get('/courses/instructor/' + user.id);
+    document.getElementById('s-courses').textContent = myCourses.length;
+    document.getElementById('s-published').textContent = myCourses.filter(c => c.isPublished).length;
+    let totalStudents = 0, totalProgress = 0, progressCount = 0;
+
+    if (myCourses.length === 0) {
+      document.getElementById('courses-list').innerHTML = `<div class="text-center py-5 bg-white rounded-3 shadow-sm">
+        <div class="fs-1 mb-3">📝</div><h6>Aucun cours créé</h6>
+        <p class="text-muted small">Commencez par créer votre premier cours.</p>
+        <a href="/formateur/course/new" class="btn btn-primary btn-sm">Créer un cours</a></div>`;
+      document.getElementById('s-students').textContent = '0';
+      document.getElementById('s-avg').textContent = '0%';
+      document.getElementById('enrollments-table').innerHTML = '<tr><td colspan="5" class="text-center text-muted py-3">Aucun cours</td></tr>';
+      return;
+    }
+
+    // Load enrollments for each course
+    const enrollsData = await Promise.all(myCourses.map(c =>
+      Http.get('/enrollments/course/' + c.id).catch(() => [])
+    ));
+
+    const tableRows = [];
+    myCourses.forEach((c, i) => {
+      const enrs = enrollsData[i] || [];
+      totalStudents += enrs.length;
+      const avg = enrs.length ? Math.round(enrs.reduce((s,e)=>s+(e.progressPercentage||0),0)/enrs.length) : 0;
+      if (enrs.length) { totalProgress += avg; progressCount++; }
+      tableRows.push(`<tr>
+        <td><strong>${c.title}</strong><div class="text-muted small">${c.courseCode}</div></td>
+        <td><span class="badge bg-primary bg-opacity-10 text-primary">${enrs.length} apprenants</span></td>
+        <td>
+          <div class="d-flex align-items-center gap-2">
+            <div class="progress" style="width:100px;height:6px"><div class="progress-bar" style="width:${avg}%"></div></div>
+            <small class="fw-600 text-primary">${avg}%</small>
+          </div>
+        </td>
+        <td>${c.isPublished ? '<span class="badge bg-success">Publié</span>' : '<span class="badge bg-warning text-dark">Brouillon</span>'}</td>
+        <td class="d-flex gap-1 flex-wrap">
+          <a href="/formateur/course/${c.id}/manage" class="btn btn-outline-primary btn-sm">Gérer</a>
+          <a href="/formateur/course/${c.id}/edit" class="btn btn-outline-secondary btn-sm">Modifier</a>
+          <button class="btn btn-outline-danger btn-sm" onclick="confirmDelete(${c.id})">Suppr.</button>
+        </td>
+      </tr>`);
+    });
+
+    document.getElementById('s-students').textContent = totalStudents;
+    document.getElementById('s-avg').textContent = (progressCount ? Math.round(totalProgress/progressCount) : 0) + '%';
+    document.getElementById('enrollments-table').innerHTML = tableRows.join('');
+
+    // Course cards
+    document.getElementById('courses-list').innerHTML = '<div class="row g-3">' + myCourses.map((c, i) => {
+      const enrs = enrollsData[i] || [];
+      const avg = enrs.length ? Math.round(enrs.reduce((s,e)=>s+(e.progressPercentage||0),0)/enrs.length) : 0;
+      return `<div class="col-md-6 col-xl-4">
+        <div class="bg-white rounded-3 p-3 shadow-sm h-100">
+          <div class="d-flex justify-content-between align-items-start mb-2">
+            <div class="fw-700">${c.title}</div>
+            ${c.isPublished ? '<span class="badge bg-success">Publié</span>' : '<span class="badge bg-warning text-dark">Brouillon</span>'}
+          </div>
+          <p class="small text-muted mb-2" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${c.description||''}</p>
+          <div class="d-flex gap-3 small text-muted mb-3">
+            <span><i class="bi bi-people me-1"></i>${enrs.length} inscrits</span>
+            <span><i class="bi bi-book me-1"></i>${c.lessonCount||0} leçons</span>
+          </div>
+          <div class="mb-1 d-flex justify-content-between small fw-600">
+            <span class="text-muted">Progression moy.</span><span class="text-primary">${avg}%</span>
+          </div>
+          <div class="progress mb-3" style="height:6px"><div class="progress-bar" style="width:${avg}%"></div></div>
+          <div class="d-flex gap-2">
+            <a href="/formateur/course/${c.id}/manage" class="btn btn-primary btn-sm flex-grow-1">Gérer</a>
+            <a href="/formateur/course/${c.id}/edit" class="btn btn-outline-secondary btn-sm"><i class="bi bi-pencil"></i></a>
+            <button class="btn btn-outline-danger btn-sm" onclick="confirmDelete(${c.id})"><i class="bi bi-trash"></i></button>
+          </div>
+        </div></div>`;
+    }).join('') + '</div>';
+  } catch(e) { UI.toast('Erreur: ' + e.message, 'danger'); }
+}
+
+let deleteId = null;
+function confirmDelete(id) {
+  deleteId = id;
+  new bootstrap.Modal(document.getElementById('deleteModal')).show();
+}
+
+document.getElementById('confirm-delete-btn').addEventListener('click', async () => {
+  try {
+    await Http.del('/courses/' + deleteId);
+    bootstrap.Modal.getInstance(document.getElementById('deleteModal')).hide();
+    UI.toast('Cours supprimé avec succès.', 'success');
+    loadDashboard();
+  } catch(e) { UI.toast('Erreur: ' + e.message, 'danger'); }
+});
+
+document.addEventListener('DOMContentLoaded', loadDashboard);
+</script>
+</body>
+</html>

@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Gérer les Modules - E-Learning</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <!-- Navigation -->
+    <div th:replace="fragments/navbar.html"></div>
+
+    <div class="container-fluid py-4">
+        <div class="row mb-4">
+            <div class="col-md-6">
+                <h1 class="h3"><i class="fas fa-book"></i> Gestion des Modules</h1>
+            </div>
+            <div class="col-md-6 text-end">
+                <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#moduleModal">
+                    <i class="fas fa-plus"></i> Nouveau Module
+                </button>
+            </div>
+        </div>
+
+        <!-- Sélection du cours -->
+        <div class="row mb-4">
+            <div class="col-md-6">
+                <label for="courseSelect" class="form-label">Sélectionner un cours</label>
+                <select class="form-select" id="courseSelect" onchange="loadModules()">
+                    <option value="">-- Choisir un cours --</option>
+                    <option th:each="course : ${instructorCourses}" th:value="${course.id}" th:text="${course.title}"></option>
+                </select>
+            </div>
+        </div>
+
+        <!-- List des modules -->
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">Modules du cours</h5>
+            </div>
+            <div class="card-body">
+                <div id="modulesList">
+                    <p class="text-muted">Sélectionnez un cours pour voir les modules</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Créer/Éditer Module -->
+    <div class="modal fade" id="moduleModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Nouveau Module</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="moduleForm">
+                        <div class="mb-3">
+                            <label class="form-label">Titre *</label>
+                            <input type="text" class="form-control" id="moduleTitle" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Description</label>
+                            <textarea class="form-control" id="moduleDescription" rows="3"></textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Ordre</label>
+                            <input type="number" class="form-control" id="moduleOrder" value="1">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-check-label">
+                                <input type="checkbox" class="form-check-input" id="modulePublished">
+                                Publié
+                            </label>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+                    <button type="button" class="btn btn-primary" onclick="saveModule()">Enregistrer</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        function loadModules() {
+            const courseId = document.getElementById('courseSelect').value;
+            if (!courseId) {
+                document.getElementById('modulesList').innerHTML = '<p class="text-muted">Sélectionnez un cours</p>';
+                return;
+            }
+
+            fetch(`/api/courses/${courseId}/modules`)
+                .then(r => r.json())
+                .then(modules => {
+                    if (modules.length === 0) {
+                        document.getElementById('modulesList').innerHTML = '<p class="text-muted">Aucun module</p>';
+                        return;
+                    }
+
+                    let html = '<div class="row">';
+                    modules.forEach(mod => {
+                        html += `<div class="col-md-6 mb-3">
+                            <div class="card">
+                                <div class="card-body">
+                                    <h5>${mod.title}</h5>
+                                    <p class="text-muted small">${mod.description || 'Pas de description'}</p>
+                                    <div class="btn-group">
+                                        <button class="btn btn-sm btn-info" onclick="editModule(${mod.id})">
+                                            <i class="fas fa-edit"></i> Éditer
+                                        </button>
+                                        <button class="btn btn-sm btn-danger" onclick="deleteModule(${mod.id})">
+                                            <i class="fas fa-trash"></i> Supprimer
+                                        </button>
+                                    </div>
+                                    <button class="btn btn-sm btn-success mt-2" onclick="goToLessons(${mod.id})">
+                                        <i class="fas fa-bookmark"></i> Leçons (${mod.lessons.length})
+                                    </button>
+                                </div>
+                            </div>
+                        </div>`;
+                    });
+                    html += '</div>';
+                    document.getElementById('modulesList').innerHTML = html;
+                })
+                .catch(err => alert('Erreur: ' + err));
+        }
+
+        function saveModule() {
+            const courseId = document.getElementById('courseSelect').value;
+            const moduleData = {
+                title: document.getElementById('moduleTitle').value,
+                description: document.getElementById('moduleDescription').value,
+                moduleOrder: parseInt(document.getElementById('moduleOrder').value),
+                isPublished: document.getElementById('modulePublished').checked
+            };
+
+            fetch(`/api/courses/${courseId}/modules`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(moduleData)
+            })
+            .then(r => r.json())
+            .then(data => {
+                alert('Module créé!');
+                bootstrap.Modal.getInstance(document.getElementById('moduleModal')).hide();
+                loadModules();
+            })
+            .catch(err => alert('Erreur: ' + err));
+        }
+
+        function goToLessons(moduleId) {
+            window.location.href = `/formateur/lesson-manage?moduleId=${moduleId}`;
+        }
+    </script>
+</body>
+</html>

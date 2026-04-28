@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="fr">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EduFST — Plateforme E-Learning</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
+  <link th:href="@{/css/main.css}" rel="stylesheet">
+</head>
+<body>
+<!-- NAVBAR -->
+<nav class="navbar navbar-main navbar-expand-lg">
+  <div class="container">
+    <a class="navbar-brand navbar-brand-logo" href="/">🎓 EduFST</a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navMenu"><span class="navbar-toggler-icon"></span></button>
+    <div class="collapse navbar-collapse" id="navMenu">
+      <ul class="navbar-nav me-auto">
+        <li class="nav-item"><a class="nav-link active fw-600" href="/catalogue"><i class="bi bi-grid me-1"></i>Catalogue</a></li>
+      </ul>
+      <div id="nav-user-area" class="d-flex align-items-center gap-2"></div>
+    </div>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section class="hero-section">
+  <div class="container text-center">
+    <div class="mb-3"><span class="badge bg-primary bg-opacity-25 text-primary-emphasis px-3 py-2 rounded-pill">🏛️ FST — Master STR 2025/2026</span></div>
+    <h1 class="hero-title mb-4">Apprenez. Progressez.<br><span>Réussissez.</span></h1>
+    <p class="text-white-50 fs-5 mb-5 mx-auto" style="max-width:600px">Accédez à des cours structurés, suivez votre progression et validez vos compétences avec nos quiz interactifs.</p>
+    <div class="d-flex justify-content-center gap-3 flex-wrap">
+      <a href="/catalogue" class="btn btn-primary btn-lg px-5"><i class="bi bi-search me-2"></i>Explorer les cours</a>
+      <a href="/register" class="btn btn-outline-light btn-lg px-5"><i class="bi bi-person-plus me-2"></i>S'inscrire gratuitement</a>
+    </div>
+    <div class="row justify-content-center mt-5 g-4" id="hero-stats">
+      <div class="col-auto text-center text-white"><div class="fs-2 fw-800" id="stat-courses">—</div><div class="small text-white-50">Cours disponibles</div></div>
+      <div class="col-auto text-white opacity-25 fs-2 align-self-center">|</div>
+      <div class="col-auto text-center text-white"><div class="fs-2 fw-800" id="stat-students">—</div><div class="small text-white-50">Apprenants actifs</div></div>
+      <div class="col-auto text-white opacity-25 fs-2 align-self-center">|</div>
+      <div class="col-auto text-center text-white"><div class="fs-2 fw-800" id="stat-instructors">—</div><div class="small text-white-50">Formateurs experts</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- CATEGORIES -->
+<section class="py-5 bg-white">
+  <div class="container">
+    <h2 class="section-title text-center mb-2">Explorez par catégorie</h2>
+    <p class="text-muted text-center mb-5">Trouvez les cours adaptés à vos objectifs</p>
+    <div class="row g-3 justify-content-center" id="categories-list">
+      <div class="col-6 col-md-3 col-lg-2"><div class="text-center p-3 border rounded-3 h-100 skeleton" style="height:90px"></div></div>
+      <div class="col-6 col-md-3 col-lg-2"><div class="text-center p-3 border rounded-3 h-100 skeleton" style="height:90px"></div></div>
+      <div class="col-6 col-md-3 col-lg-2"><div class="text-center p-3 border rounded-3 h-100 skeleton" style="height:90px"></div></div>
+      <div class="col-6 col-md-3 col-lg-2"><div class="text-center p-3 border rounded-3 h-100 skeleton" style="height:90px"></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- FEATURED COURSES -->
+<section class="py-5">
+  <div class="container">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+      <div><h2 class="section-title mb-1">Cours populaires</h2><p class="text-muted mb-0">Nos cours les plus suivis</p></div>
+      <a href="/catalogue" class="btn btn-outline-primary">Voir tout <i class="bi bi-arrow-right ms-1"></i></a>
+    </div>
+    <div class="row" id="featured-courses"><div class="col-12 text-center py-5"><div class="spinner-border text-primary"></div></div></div>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section class="py-5 bg-white">
+  <div class="container">
+    <h2 class="section-title text-center mb-2">Comment ça marche ?</h2>
+    <p class="text-muted text-center mb-5">En 3 étapes simples</p>
+    <div class="row g-4 text-center">
+      <div class="col-md-4">
+        <div class="p-4">
+          <div class="rounded-circle bg-primary bg-opacity-10 d-inline-flex align-items-center justify-content-center mb-3" style="width:72px;height:72px;font-size:1.8rem">📝</div>
+          <h5 class="fw-700">1. Créez votre compte</h5>
+          <p class="text-muted">Inscrivez-vous en tant qu'apprenant ou formateur en quelques secondes.</p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="p-4">
+          <div class="rounded-circle bg-primary bg-opacity-10 d-inline-flex align-items-center justify-content-center mb-3" style="width:72px;height:72px;font-size:1.8rem">🎓</div>
+          <h5 class="fw-700">2. Choisissez votre cours</h5>
+          <p class="text-muted">Parcourez le catalogue et inscrivez-vous aux cours qui vous intéressent.</p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="p-4">
+          <div class="rounded-circle bg-primary bg-opacity-10 d-inline-flex align-items-center justify-content-center mb-3" style="width:72px;height:72px;font-size:1.8rem">🏆</div>
+          <h5 class="fw-700">3. Apprenez et progressez</h5>
+          <p class="text-muted">Suivez les leçons, répondez aux quiz et obtenez votre certificat.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer class="bg-dark text-white py-4 mt-5">
+  <div class="container text-center">
+    <div class="mb-2">🎓 <strong>EduFST</strong> — Plateforme E-Learning</div>
+    <div class="text-muted small">FST Tunis · Master STR · 2025/2026 · Encadrant : Nader Belhadj</div>
+  </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script th:src="@{/js/app.js}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', async () => {
+  UI.initNavbar();
+  try {
+    const courses = await Http.get('/courses');
+    document.getElementById('stat-courses').textContent = courses.length || '0';
+    document.getElementById('stat-students').textContent = '1K+';
+    document.getElementById('stat-instructors').textContent = '20+';
+
+    const featured = courses.slice(0, 6);
+    const container = document.getElementById('featured-courses');
+    if (featured.length === 0) {
+      container.innerHTML = '<div class="col-12 text-center text-muted py-5">Aucun cours disponible pour le moment.</div>';
+    } else {
+      container.innerHTML = featured.map(c => renderCourseCard(c)).join('');
+    }
+
+    // Categories
+    const cats = [...new Set(courses.map(c => c.category).filter(Boolean))];
+    const catIcons = {'Informatique':'💻','Mathématiques':'📐','Physique':'⚛️','Réseau':'🌐','Sécurité':'🔐','IA':'🤖','Web':'🌍','BDD':'🗄️'};
+    const catEl = document.getElementById('categories-list');
+    if (cats.length > 0) {
+      catEl.innerHTML = cats.map(c => `<div class="col-6 col-md-3 col-lg-2">
+        <a href="/catalogue?category=${encodeURIComponent(c)}" class="text-decoration-none">
+          <div class="text-center p-3 border rounded-3 h-100 bg-white hover-shadow" style="transition:all .2s">
+            <div class="fs-3 mb-2">${catIcons[c]||'📚'}</div>
+            <div class="fw-600 small text-dark">${c}</div>
+          </div></a></div>`).join('');
+    } else {
+      catEl.innerHTML = ['💻 Informatique','📐 Mathématiques','🌐 Réseaux','🔐 Sécurité','🤖 IA','🌍 Web Dev'].map(c => {
+        const [icon, ...parts] = c.split(' '); const name = parts.join(' ');
+        return `<div class="col-6 col-md-3 col-lg-2"><div class="text-center p-3 border rounded-3 bg-white"><div class="fs-3 mb-2">${icon}</div><div class="fw-600 small">${name}</div></div></div>`;
+      }).join('');
+    }
+  } catch(e) {
+    document.getElementById('featured-courses').innerHTML = '<div class="col-12 text-center text-muted">Impossible de charger les cours.</div>';
+  }
+});
+</script>
+</body>
+</html>

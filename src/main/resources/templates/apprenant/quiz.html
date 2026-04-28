@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="fr">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Quiz — EduFST</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
+  <link th:href="@{/css/main.css}" rel="stylesheet">
+</head>
+<body>
+<nav class="navbar navbar-main navbar-expand-lg">
+  <div class="container">
+    <a class="navbar-brand navbar-brand-logo" href="/">EduFST</a>
+    <div class="ms-auto d-flex align-items-center gap-3">
+      <div class="small text-muted" id="timer-display"><i class="bi bi-clock me-1"></i>--:--</div>
+      <a href="/apprenant/dashboard" class="btn btn-outline-secondary btn-sm">Quitter</a>
+    </div>
+  </div>
+</nav>
+
+<div class="container py-5" style="max-width:750px">
+  <!-- START SCREEN -->
+  <div id="start-screen" class="text-center py-5">
+    <div class="spinner-border text-primary mb-4"></div>
+    <p>Chargement du quiz...</p>
+  </div>
+
+  <!-- QUIZ SCREEN -->
+  <div id="quiz-screen" style="display:none">
+    <div class="bg-white rounded-3 p-4 shadow-sm mb-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="fw-800 mb-0" id="quiz-title">Quiz</h5>
+        <span class="badge bg-primary" id="q-counter">1/1</span>
+      </div>
+      <div class="progress mb-1"><div class="progress-bar" id="q-progress" style="width:0%"></div></div>
+    </div>
+
+    <div class="bg-white rounded-3 p-4 shadow-sm mb-4">
+      <div class="small text-muted fw-600 mb-3" id="q-number">Question 1</div>
+      <h5 class="fw-700 mb-4" id="q-text">Chargement...</h5>
+      <div id="q-options"></div>
+    </div>
+
+    <div class="d-flex justify-content-between">
+      <button class="btn btn-outline-secondary" id="prev-btn" onclick="prevQ()" disabled><i class="bi bi-arrow-left me-1"></i>Précédent</button>
+      <button class="btn btn-primary" id="next-btn" onclick="nextQ()">Suivant<i class="bi bi-arrow-right ms-1"></i></button>
+      <button class="btn btn-success" id="submit-btn" onclick="submitQuiz()" style="display:none">
+        <i class="bi bi-check2-circle me-1"></i>Soumettre
+      </button>
+    </div>
+  </div>
+
+  <!-- RESULTS SCREEN -->
+  <div id="results-screen" style="display:none">
+    <div class="bg-white rounded-3 p-5 shadow-sm text-center">
+      <div class="score-circle mb-4">
+        <div class="score-val" id="res-score">0</div>
+        <div class="score-unit">/ 100</div>
+      </div>
+      <h4 class="fw-800 mb-2" id="res-title">Résultats</h4>
+      <p class="text-muted mb-4" id="res-message"></p>
+      <div class="row g-3 mb-4">
+        <div class="col-4"><div class="text-success fw-700 fs-4" id="res-correct">0</div><div class="small text-muted">Bonnes réponses</div></div>
+        <div class="col-4"><div class="text-danger fw-700 fs-4" id="res-wrong">0</div><div class="small text-muted">Mauvaises réponses</div></div>
+        <div class="col-4"><div class="text-muted fw-700 fs-4" id="res-total">0</div><div class="small text-muted">Total questions</div></div>
+      </div>
+      <div class="d-flex justify-content-center gap-3 flex-wrap">
+        <a href="/apprenant/dashboard" class="btn btn-primary"><i class="bi bi-house me-1"></i>Mon tableau de bord</a>
+        <button class="btn btn-outline-secondary" onclick="location.reload()"><i class="bi bi-arrow-repeat me-1"></i>Refaire le quiz</button>
+      </div>
+    </div>
+    <!-- Correction détaillée -->
+    <div class="mt-4" id="correction-section" style="display:none">
+      <h6 class="fw-700 mb-3">Correction détaillée</h6>
+      <div id="correction-list"></div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script th:src="@{/js/app.js}"></script>
+<script>
+Auth.requireAuth();
+const quizId = window.location.pathname.split('/').pop();
+let quiz = null, questions = [], answers = {}, currentQ = 0, timerInterval;
+
+async function loadQuiz() {
+  try {
+    quiz = await Http.get('/quizzes/' + quizId);
+    questions = await Http.get('/questions/quiz/' + quizId);
+    document.title = quiz.title + ' — Quiz — EduFST';
+    if (questions.length === 0) {
+      document.getElementById('start-screen').innerHTML = `<div class="text-center py-5">
+        <div class="fs-1 mb-3">📝</div><h5>Aucune question disponible</h5>
+        <a href="/apprenant/dashboard" class="btn btn-primary mt-3">Retour</a></div>`;
+      return;
+    }
+    showQuiz();
+    startTimer(quiz.timeLimitMinutes ? quiz.timeLimitMinutes * 60 : 1800);
+  } catch(e) {
+    document.getElementById('start-screen').innerHTML = `<div class="text-center py-5 text-danger">
+      <i class="bi bi-exclamation-triangle fs-1 d-block mb-3"></i><h5>Quiz introuvable</h5></div>`;
+  }
+}
+
+function showQuiz() {
+  document.getElementById('start-screen').style.display = 'none';
+  document.getElementById('quiz-screen').style.display = 'block';
+  document.getElementById('quiz-title').textContent = quiz.title;
+  renderQuestion();
+}
+
+function renderQuestion() {
+  const q = questions[currentQ];
+  const total = questions.length;
+  document.getElementById('q-number').textContent = 'Question ' + (currentQ + 1);
+  document.getElementById('q-counter').textContent = (currentQ + 1) + '/' + total;
+  document.getElementById('q-progress').style.width = ((currentQ + 1) / total * 100) + '%';
+  document.getElementById('q-text').textContent = q.questionText || q.text;
+  const opts = q.options || q.questionOptions || [];
+  const letters = ['A','B','C','D'];
+  document.getElementById('q-options').innerHTML = opts.map((o, i) => {
+    const sel = answers[q.id] === (o.id || i);
+    return `<div class="quiz-option ${sel ? 'selected' : ''}" onclick="selectAnswer(${q.id}, ${o.id || i}, this)">
+      <div class="quiz-option-letter">${letters[i]}</div>
+      <div class="flex-grow-1">${o.optionText || o.text || o}</div>
+    </div>`;
+  }).join('');
+  document.getElementById('prev-btn').disabled = currentQ === 0;
+  const isLast = currentQ === total - 1;
+  document.getElementById('next-btn').style.display = isLast ? 'none' : '';
+  document.getElementById('submit-btn').style.display = isLast ? '' : 'none';
+}
+
+function selectAnswer(qId, optId, el) {
+  answers[qId] = optId;
+  document.querySelectorAll('.quiz-option').forEach(o => o.classList.remove('selected'));
+  el.classList.add('selected');
+  el.querySelector('.quiz-option-letter').style.background = 'var(--primary)';
+  el.querySelector('.quiz-option-letter').style.color = 'white';
+}
+
+function nextQ() { if (currentQ < questions.length - 1) { currentQ++; renderQuestion(); } }
+function prevQ() { if (currentQ > 0) { currentQ--; renderQuestion(); } }
+
+async function submitQuiz() {
+  clearInterval(timerInterval);
+  const unanswered = questions.filter(q => !answers[q.id]);
+  if (unanswered.length > 0) {
+    if (!confirm(`Vous n'avez pas répondu à ${unanswered.length} question(s). Soumettre quand même ?`)) return;
+  }
+  // Calculate score locally from correct answers
+  let correct = 0;
+  questions.forEach(q => {
+    const opts = q.options || [];
+    const correctOpt = opts.find(o => o.isCorrect);
+    if (correctOpt && answers[q.id] === correctOpt.id) correct++;
+  });
+  const rawScore = correct;
+  UI.loading(true);
+  try {
+    const payload = { quizId: parseInt(quizId), score: rawScore, totalPoints: questions.length };
+    const result = await Http.post('/quiz-results/submit', payload);
+    UI.loading(false);
+    // Normalize score to percentage
+    const pct = Math.round((result.percentageScore !== undefined ? result.percentageScore : (rawScore / questions.length * 100)));
+    showResults({ score: pct, correctAnswers: rawScore, totalQuestions: questions.length });
+  } catch(e) {
+    UI.loading(false);
+    const score = Math.round(rawScore / questions.length * 100);
+    showResults({ score, correctAnswers: rawScore, totalQuestions: questions.length });
+  }
+}
+
+function showResults(result) {
+  document.getElementById('quiz-screen').style.display = 'none';
+  document.getElementById('results-screen').style.display = 'block';
+  const score = result.score || 0;
+  document.getElementById('res-score').textContent = score;
+  document.getElementById('res-correct').textContent = result.correctAnswers || 0;
+  document.getElementById('res-wrong').textContent = (result.totalQuestions || questions.length) - (result.correctAnswers || 0);
+  document.getElementById('res-total').textContent = result.totalQuestions || questions.length;
+  if (score >= 70) {
+    document.getElementById('res-title').textContent = '🎉 Félicitations !';
+    document.getElementById('res-message').textContent = 'Vous avez réussi ce quiz avec ' + score + '% de bonnes réponses.';
+  } else if (score >= 50) {
+    document.getElementById('res-title').textContent = '😊 Pas mal !';
+    document.getElementById('res-message').textContent = 'Score de ' + score + '%. Encore un peu d\'effort pour maîtriser le sujet.';
+  } else {
+    document.getElementById('res-title').textContent = '📚 À réviser';
+    document.getElementById('res-message').textContent = 'Score de ' + score + '%. Revoyez le cours et réessayez !';
+  }
+}
+
+function startTimer(seconds) {
+  let remaining = seconds;
+  const display = document.getElementById('timer-display');
+  timerInterval = setInterval(() => {
+    remaining--;
+    const m = Math.floor(remaining / 60).toString().padStart(2, '0');
+    const s = (remaining % 60).toString().padStart(2, '0');
+    display.innerHTML = `<i class="bi bi-clock me-1"></i>${m}:${s}`;
+    if (remaining <= 60) display.className = 'small text-danger fw-600';
+    if (remaining <= 0) { clearInterval(timerInterval); submitQuiz(); }
+  }, 1000);
+}
+
+document.addEventListener('DOMContentLoaded', loadQuiz);
+</script>
+</body>
+</html>

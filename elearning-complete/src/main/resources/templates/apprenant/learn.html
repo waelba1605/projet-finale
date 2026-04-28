@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="fr">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Cours — EduFST</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
+  <link th:href="@{/css/main.css}" rel="stylesheet">
+  <style>
+    body { background: #f1f5f9; }
+    .learn-header { background: #0f172a; color: white; padding: .875rem 1.5rem; display:flex; align-items:center; justify-content:space-between; position:sticky; top:0; z-index:200; }
+    .learn-layout { display: flex; height: calc(100vh - 56px); overflow: hidden; }
+    .lesson-sidebar { width: 320px; flex-shrink: 0; background: white; border-right: 1px solid #e2e8f0; overflow-y: auto; }
+    .lesson-content { flex: 1; overflow-y: auto; padding: 2rem; }
+    .lesson-sidebar-header { padding: 1rem 1.25rem; border-bottom: 1px solid #e2e8f0; background: #f8fafc; }
+    @media(max-width:768px) { .lesson-sidebar { display:none; } .lesson-sidebar.show { display:block; position:fixed; top:56px; left:0; bottom:0; z-index:100; } }
+  </style>
+</head>
+<body>
+<!-- TOP BAR -->
+<div class="learn-header">
+  <div class="d-flex align-items-center gap-3">
+    <a href="/apprenant/dashboard" class="text-white-50 text-decoration-none"><i class="bi bi-arrow-left"></i></a>
+    <div class="fw-700" id="course-title">Chargement...</div>
+  </div>
+  <div class="d-flex align-items-center gap-3">
+    <div class="d-none d-md-flex align-items-center gap-2">
+      <div class="small text-white-50">Progression</div>
+      <div class="progress" style="width:120px;height:6px"><div class="progress-bar" id="progress-bar" style="width:0%"></div></div>
+      <div class="small fw-600" id="progress-pct">0%</div>
+    </div>
+    <button class="btn btn-sm btn-outline-light d-md-none" onclick="toggleSidebar()"><i class="bi bi-list"></i></button>
+  </div>
+</div>
+
+<div class="learn-layout">
+  <!-- LESSONS SIDEBAR -->
+  <div class="lesson-sidebar" id="lessons-sidebar">
+    <div class="lesson-sidebar-header">
+      <div class="fw-700 small mb-1">Contenu du cours</div>
+      <div class="text-muted" style="font-size:.8rem" id="sidebar-progress-text">0/0 leçons complétées</div>
+    </div>
+    <div id="lessons-list" class="p-2">
+      <div class="text-center py-4"><div class="spinner-border spinner-border-sm text-primary"></div></div>
+    </div>
+  </div>
+
+  <!-- CONTENT AREA -->
+  <div class="lesson-content" id="main-content">
+    <div class="text-center py-5 text-muted">
+      <div class="fs-1 mb-3">👈</div>
+      <h6>Sélectionnez une leçon</h6>
+      <p class="small">Choisissez une leçon dans le panneau de gauche pour commencer.</p>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script th:src="@{/js/app.js}"></script>
+<script>
+Auth.requireAuth();
+const courseId = window.location.pathname.split('/').pop();
+let lessons = [], completedIds = new Set(), currentLesson = null;
+
+async function init() {
+  try {
+    const course = await Http.get('/courses/' + courseId);
+    document.getElementById('course-title').textContent = course.title;
+    document.title = course.title + ' — EduFST';
+    lessons = await Http.get('/lessons/course/' + courseId);
+    const progress = await Http.get('/progress/course/' + courseId);
+    progress.forEach(p => { if (p.isCompleted || p.completed) completedIds.add(p.lessonId); });
+    renderLessons();
+    updateProgress();
+    if (lessons.length > 0) openLesson(lessons[0]);
+  } catch(e) { document.getElementById('course-title').textContent = 'Cours introuvable'; }
+}
+
+function renderLessons() {
+  const el = document.getElementById('lessons-list');
+  el.innerHTML = lessons.map((l, i) => {
+    const done = completedIds.has(l.id);
+    return `<div class="lesson-item ${done ? 'completed' : ''}" id="lesson-item-${l.id}" onclick="openLesson(${JSON.stringify(l).replace(/"/g,'&quot;')})">
+      <div class="lesson-check">${done ? '<i class="bi bi-check-lg"></i>' : '<i class="bi bi-play-fill" style="font-size:.7rem"></i>'}</div>
+      <div class="flex-grow-1 min-w-0">
+        <div class="small fw-600 text-truncate">${l.title}</div>
+        <div class="text-muted" style="font-size:.75rem">${l.durationMinutes || l.dureeMin || '?'} min</div>
+      </div>
+    </div>`;
+  }).join('');
+  document.getElementById('sidebar-progress-text').textContent = `${completedIds.size}/${lessons.length} leçons complétées`;
+}
+
+function updateProgress() {
+  const pct = lessons.length ? Math.round(completedIds.size / lessons.length * 100) : 0;
+  document.getElementById('progress-bar').style.width = pct + '%';
+  document.getElementById('progress-pct').textContent = pct + '%';
+}
+
+function openLesson(lesson) {
+  currentLesson = lesson;
+  // Remove active from all
+  document.querySelectorAll('.lesson-item').forEach(el => el.classList.remove('active'));
+  const item = document.getElementById('lesson-item-' + lesson.id);
+  if (item) item.classList.add('active');
+
+  const done = completedIds.has(lesson.id);
+  document.getElementById('main-content').innerHTML = `
+    <div class="mb-4">
+      <div class="d-flex align-items-start justify-content-between gap-3 mb-3">
+        <div>
+          <h4 class="fw-800 mb-1">${lesson.title}</h4>
+          <div class="text-muted small"><i class="bi bi-clock me-1"></i>${lesson.durationMinutes || lesson.dureeMin || '?'} minutes</div>
+        </div>
+        ${done ? '<span class="badge bg-success fs-6"><i class="bi bi-check-circle me-1"></i>Complétée</span>' : ''}
+      </div>
+      <div class="bg-white rounded-3 p-4 shadow-sm mb-4" style="min-height:300px">
+        <div class="lesson-content-body" style="line-height:1.8;font-size:1.05rem">${lesson.content || lesson.contenu || '<p class="text-muted">Contenu de la leçon en cours de préparation.</p>'}</div>
+      </div>
+      <div class="d-flex justify-content-between align-items-center">
+        <div class="d-flex gap-2">
+          <button class="btn btn-outline-secondary btn-sm" onclick="prevLesson()"><i class="bi bi-arrow-left me-1"></i>Précédent</button>
+          <button class="btn btn-outline-secondary btn-sm" onclick="nextLesson()">Suivant<i class="bi bi-arrow-right ms-1"></i></button>
+        </div>
+        ${!done ? `<button class="btn btn-success" onclick="markComplete(${lesson.id})">
+          <i class="bi bi-check2-circle me-2"></i>Marquer comme complétée
+        </button>` : `<button class="btn btn-outline-secondary" disabled><i class="bi bi-check-circle me-2"></i>Déjà complétée</button>`}
+      </div>
+    </div>`;
+}
+
+async function markComplete(lessonId) {
+  try {
+    await Http.post('/lesson-progress/complete?lessonId=' + lessonId, {});
+    completedIds.add(lessonId);
+    renderLessons();
+    updateProgress();
+    openLesson(currentLesson);
+    UI.toast('Leçon marquée comme complétée ! 🎉', 'success');
+    const pct = Math.round(completedIds.size / lessons.length * 100);
+    if (pct === 100) setTimeout(() => UI.toast('🏆 Félicitations ! Vous avez terminé ce cours !', 'success'), 1000);
+  } catch(e) { UI.toast('Erreur: ' + e.message, 'danger'); }
+}
+
+function prevLesson() {
+  const idx = lessons.findIndex(l => l.id === currentLesson.id);
+  if (idx > 0) openLesson(lessons[idx - 1]);
+}
+
+function nextLesson() {
+  const idx = lessons.findIndex(l => l.id === currentLesson.id);
+  if (idx < lessons.length - 1) openLesson(lessons[idx + 1]);
+  else UI.toast('Vous êtes à la dernière leçon !', 'info');
+}
+
+function toggleSidebar() {
+  document.getElementById('lessons-sidebar').classList.toggle('show');
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>

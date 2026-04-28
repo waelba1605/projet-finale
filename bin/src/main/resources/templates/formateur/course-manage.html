@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="fr">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Gérer le cours — EduFST</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
+  <link th:href="@{/css/main.css}" rel="stylesheet">
+</head>
+<body>
+<aside class="sidebar">
+  <div class="sidebar-brand"><h5>EduFST</h5><small>Espace Formateur</small></div>
+  <div id="sidebar-user"></div>
+  <nav class="sidebar-nav">
+    <div class="sidebar-section-title">Navigation</div>
+    <a href="/formateur/dashboard" class="sidebar-link"><i class="bi bi-speedometer2"></i>Tableau de bord</a>
+    <div class="sidebar-section-title">Gestion cours</div>
+    <a href="#lecons" class="sidebar-link active"><i class="bi bi-list-ul"></i>Leçons</a>
+    <a href="#quiz" class="sidebar-link"><i class="bi bi-patch-question"></i>Quiz</a>
+    <a href="#inscrits" class="sidebar-link"><i class="bi bi-people"></i>Inscrits</a>
+    <div class="sidebar-section-title">Compte</div>
+    <a href="#" class="sidebar-link" onclick="Auth.logout()"><i class="bi bi-box-arrow-right"></i>Déconnexion</a>
+  </nav>
+</aside>
+
+<div class="page-with-sidebar">
+  <div class="page-header d-flex align-items-center justify-content-between flex-wrap gap-2">
+    <div class="d-flex align-items-center gap-3">
+      <a href="/formateur/dashboard" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left"></i></a>
+      <div><h4 id="course-title" class="mb-0">Gestion du cours</h4><p class="text-muted mb-0 small" id="course-code"></p></div>
+    </div>
+    <div class="d-flex gap-2">
+      <button class="btn btn-outline-secondary btn-sm" id="toggle-publish-btn" onclick="togglePublish()">—</button>
+      <a id="view-course-btn" href="#" class="btn btn-outline-primary btn-sm"><i class="bi bi-eye me-1"></i>Voir</a>
+      <a id="edit-course-btn" href="#" class="btn btn-outline-secondary btn-sm"><i class="bi bi-pencil me-1"></i>Modifier</a>
+    </div>
+  </div>
+
+  <div class="content-area">
+    <!-- TABS -->
+    <ul class="nav nav-tabs mb-4" id="main-tabs">
+      <li class="nav-item"><a class="nav-link active fw-600" data-bs-toggle="tab" href="#tab-lessons"><i class="bi bi-list-ul me-1"></i>Leçons</a></li>
+      <li class="nav-item"><a class="nav-link fw-600" data-bs-toggle="tab" href="#tab-quiz"><i class="bi bi-patch-question me-1"></i>Quiz</a></li>
+      <li class="nav-item"><a class="nav-link fw-600" data-bs-toggle="tab" href="#tab-students"><i class="bi bi-people me-1"></i>Apprenants</a></li>
+    </ul>
+
+    <div class="tab-content">
+      <!-- LESSONS TAB -->
+      <div class="tab-pane fade show active" id="tab-lessons">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h6 class="fw-700 mb-0">Liste des leçons</h6>
+          <button class="btn btn-primary btn-sm" onclick="openLessonModal()"><i class="bi bi-plus me-1"></i>Ajouter une leçon</button>
+        </div>
+        <div id="lessons-list"><div class="text-center py-5"><div class="spinner-border text-primary"></div></div></div>
+      </div>
+
+      <!-- QUIZ TAB -->
+      <div class="tab-pane fade" id="tab-quiz">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h6 class="fw-700 mb-0">Quiz du cours</h6>
+          <button class="btn btn-primary btn-sm" onclick="openQuizModal()"><i class="bi bi-plus me-1"></i>Créer un quiz</button>
+        </div>
+        <div id="quiz-list"><div class="text-center py-5"><div class="spinner-border text-primary"></div></div></div>
+      </div>
+
+      <!-- STUDENTS TAB -->
+      <div class="tab-pane fade" id="tab-students">
+        <h6 class="fw-700 mb-3">Apprenants inscrits</h6>
+        <div class="table-card">
+          <table class="table">
+            <thead><tr><th>Apprenant</th><th>Progression</th><th>Statut</th><th>Date d'inscription</th></tr></thead>
+            <tbody id="students-table"><tr><td colspan="4" class="text-center py-4"><div class="spinner-border spinner-border-sm text-primary"></div></td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- LESSON MODAL -->
+<div class="modal fade" id="lessonModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title" id="lesson-modal-title">Ajouter une leçon</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <input type="hidden" id="l-id">
+        <div class="row g-3">
+          <div class="col-md-8"><label class="form-label fw-600">Titre <span class="text-danger">*</span></label><input type="text" id="l-title" class="form-control" placeholder="Titre de la leçon"></div>
+          <div class="col-md-2"><label class="form-label fw-600">Ordre</label><input type="number" id="l-order" class="form-control" min="1" value="1"></div>
+          <div class="col-md-2"><label class="form-label fw-600">Durée (min)</label><input type="number" id="l-duration" class="form-control" min="1" value="30"></div>
+          <div class="col-12"><label class="form-label fw-600">Contenu</label><textarea id="l-content" class="form-control" rows="8" placeholder="Contenu de la leçon (HTML supporté)..."></textarea></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+        <button type="button" class="btn btn-primary" onclick="saveLesson()">Enregistrer</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- QUIZ MODAL -->
+<div class="modal fade" id="quizModal" tabindex="-1">
+  <div class="modal-dialog modal-xl">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title">Créer un quiz</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <div class="row g-3 mb-4">
+          <div class="col-md-6"><label class="form-label fw-600">Titre du quiz <span class="text-danger">*</span></label><input type="text" id="q-title" class="form-control" placeholder="Ex: Quiz — Chapitre 1"></div>
+          <div class="col-md-6"><label class="form-label fw-600">Leçon associée <span class="text-danger">*</span></label><select id="q-lesson" class="form-select"><option value="">Sélectionner une leçon...</option></select></div>
+          <div class="col-md-6"><label class="form-label fw-600">Durée (min)</label><input type="number" id="q-time" class="form-control" value="30"></div>
+          <div class="col-md-6"><label class="form-label fw-600">Score minimum (%)</label><input type="number" id="q-pass" class="form-control" value="70" min="0" max="100"></div>
+        </div>
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h6 class="fw-700 mb-0">Questions (min. 5)</h6>
+          <button class="btn btn-outline-primary btn-sm" onclick="addQuestion()"><i class="bi bi-plus me-1"></i>Ajouter question</button>
+        </div>
+        <div id="questions-container"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+        <button type="button" class="btn btn-primary" onclick="saveQuiz()">Enregistrer le quiz</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script th:src="@{/js/app.js}"></script>
+<script>
+Auth.requireAuth('INSTRUCTOR');
+const courseId = window.location.pathname.split('/')[3];
+let courseData = null, lessonsData = [], qCount = 0;
+
+async function loadPage() {
+  UI.initSidebar('#lecons');
+  try {
+    courseData = await Http.get('/courses/' + courseId);
+    document.getElementById('course-title').textContent = courseData.title;
+    document.getElementById('course-code').textContent = courseData.courseCode;
+    document.getElementById('view-course-btn').href = '/course/' + courseId;
+    document.getElementById('edit-course-btn').href = '/formateur/course/' + courseId + '/edit';
+    updatePublishBtn();
+    await loadLessons();
+    await loadQuiz();
+    await loadStudents();
+  } catch(e) { UI.toast('Erreur chargement: ' + e.message, 'danger'); }
+}
+
+function updatePublishBtn() {
+  const btn = document.getElementById('toggle-publish-btn');
+  if (courseData.isPublished) { btn.textContent='Dépublier'; btn.className='btn btn-outline-warning btn-sm'; }
+  else { btn.textContent='Publier'; btn.className='btn btn-success btn-sm'; }
+}
+
+async function togglePublish() {
+  try {
+    const url = courseData.isPublished ? '/courses/'+courseId+'/unpublish' : '/courses/'+courseId+'/publish';
+    courseData = await Http.put(url, {});
+    updatePublishBtn();
+    UI.toast(courseData.isPublished ? 'Cours publié !' : 'Cours dépublié.', 'success');
+  } catch(e) { UI.toast('Erreur: ' + e.message, 'danger'); }
+}
+
+async function loadLessons() {
+  try {
+    lessonsData = await Http.get('/lessons/course/' + courseId);
+    const el = document.getElementById('lessons-list');
+    if (lessonsData.length === 0) {
+      el.innerHTML = `<div class="text-center py-5 bg-white rounded-3 shadow-sm">
+        <div class="fs-1 mb-3">📝</div><h6>Aucune leçon</h6>
+        <button class="btn btn-primary btn-sm" onclick="openLessonModal()">Ajouter la première leçon</button></div>`;
+      return;
+    }
+    el.innerHTML = '<div class="table-card"><table class="table"><thead><tr><th>#</th><th>Titre</th><th>Durée</th><th>Actions</th></tr></thead><tbody>' +
+      lessonsData.map((l,i) => `<tr>
+        <td><span class="badge bg-secondary">${l.lessonNumber||i+1}</span></td>
+        <td><strong>${l.title}</strong></td>
+        <td class="text-muted"><i class="bi bi-clock me-1"></i>${l.durationMinutes||'?'} min</td>
+        <td><div class="d-flex gap-1"><button class="btn btn-outline-primary btn-sm" onclick="editLesson(${JSON.stringify(l).replace(/"/g,'&quot;')})">Modifier</button>
+          <button class="btn btn-outline-danger btn-sm" onclick="deleteLesson(${l.id})">Suppr.</button></div></td>
+      </tr>`).join('') + '</tbody></table></div>';
+  } catch(e) { document.getElementById('lessons-list').innerHTML = '<p class="text-muted">Erreur chargement leçons.</p>'; }
+}
+
+async function loadQuiz() {
+  try {
+    // Get quizzes for all lessons in this course
+    const allQuizzes = [];
+    for (const lesson of lessonsData) {
+      const qz = await Http.get('/quizzes/lesson/' + lesson.id).catch(() => []);
+      allQuizzes.push(...qz);
+    }
+    const quizzes = allQuizzes;
+    const el = document.getElementById('quiz-list');
+    if (!quizzes || quizzes.length === 0) {
+      el.innerHTML = `<div class="text-center py-5 bg-white rounded-3 shadow-sm">
+        <div class="fs-1 mb-3">❓</div><h6>Aucun quiz créé</h6>
+        <button class="btn btn-primary btn-sm" onclick="openQuizModal()">Créer le premier quiz</button></div>`;
+    } else {
+      el.innerHTML = '<div class="row g-3">' + quizzes.map(q => `<div class="col-md-6">
+        <div class="bg-white rounded-3 p-3 shadow-sm">
+          <div class="fw-700 mb-1">${q.title}</div>
+          <div class="d-flex gap-3 small text-muted mb-2">
+            <span><i class="bi bi-clock me-1"></i>${q.timeLimitMinutes||'?'} min</span>
+            <span><i class="bi bi-trophy me-1"></i>Seuil: ${q.passingScore||70}%</span>
+          </div>
+          <div class="d-flex gap-2">
+            <a href="/apprenant/quiz/${q.id}" class="btn btn-outline-primary btn-sm" target="_blank">Prévisualiser</a>
+          </div>
+        </div></div>`).join('') + '</div>';
+    }
+  } catch(e) { document.getElementById('quiz-list').innerHTML = '<p class="text-muted small">Quiz non disponibles.</p>'; }
+}
+
+async function loadStudents() {
+  try {
+    const students = await Http.get('/enrollments/course/' + courseId);
+    document.getElementById('students-table').innerHTML = students.length === 0
+      ? '<tr><td colspan="4" class="text-center text-muted py-3">Aucun apprenant inscrit</td></tr>'
+      : students.map(s => `<tr>
+          <td><strong>${s.studentName||'Apprenant'}</strong><div class="text-muted small">${s.studentEmail||''}</div></td>
+          <td><div class="d-flex align-items-center gap-2"><div class="progress" style="width:100px"><div class="progress-bar" style="width:${s.progressPercentage||0}%"></div></div><small class="fw-600 text-primary">${s.progressPercentage||0}%</small></div></td>
+          <td>${{ACTIVE:'<span class="badge bg-primary">En cours</span>',COMPLETED:'<span class="badge bg-success">Terminé</span>',DROPPED:'<span class="badge bg-danger">Abandonné</span>'}[s.enrollmentStatus]||'—'}</td>
+          <td class="text-muted small">${fmt.date(s.enrolledAt)}</td>
+        </tr>`).join('');
+  } catch(e) { document.getElementById('students-table').innerHTML = '<tr><td colspan="4" class="text-center text-danger py-3">Erreur chargement</td></tr>'; }
+}
+
+function openLessonModal(lesson) {
+  document.getElementById('lesson-modal-title').textContent = lesson ? 'Modifier la leçon' : 'Ajouter une leçon';
+  document.getElementById('l-id').value = lesson ? lesson.id : '';
+  document.getElementById('l-title').value = lesson ? lesson.title : '';
+  document.getElementById('l-order').value = lesson ? (lesson.lessonNumber||1) : (lessonsData.length+1);
+  document.getElementById('l-duration').value = lesson ? (lesson.durationMinutes||30) : 30;
+  document.getElementById('l-content').value = lesson ? (lesson.content||'') : '';
+  new bootstrap.Modal(document.getElementById('lessonModal')).show();
+}
+
+function editLesson(lesson) { openLessonModal(lesson); }
+
+async function saveLesson() {
+  const id = document.getElementById('l-id').value;
+  const title = document.getElementById('l-title').value.trim();
+  if (!title) { UI.toast('Le titre est obligatoire.', 'danger'); return; }
+  const payload = {
+    title,
+    content: document.getElementById('l-content').value,
+    lessonNumber: parseInt(document.getElementById('l-order').value)||1,
+    durationMinutes: parseInt(document.getElementById('l-duration').value)||30,
+    courseId: parseInt(courseId)
+  };
+  try {
+    if (id) await Http.put('/lessons/' + id, payload);
+    else await Http.post('/lessons', payload);
+    bootstrap.Modal.getInstance(document.getElementById('lessonModal')).hide();
+    UI.toast(id ? 'Leçon modifiée !' : 'Leçon créée !', 'success');
+    await loadLessons();
+  } catch(e) { UI.toast('Erreur: ' + e.message, 'danger'); }
+}
+
+async function deleteLesson(id) {
+  if (!confirm('Supprimer cette leçon ?')) return;
+  try { await Http.del('/lessons/' + id); UI.toast('Leçon supprimée.', 'success'); await loadLessons(); }
+  catch(e) { UI.toast('Erreur: ' + e.message, 'danger'); }
+}
+
+function openQuizModal() {
+  qCount = 0;
+  document.getElementById('questions-container').innerHTML = '';
+  document.getElementById('q-title').value = '';
+  // Populate lesson selector
+  const sel = document.getElementById('q-lesson');
+  sel.innerHTML = '<option value="">Sélectionner une leçon...</option>' +
+    lessonsData.map(l => `<option value="${l.id}">${l.title}</option>`).join('');
+  for (let i = 0; i < 5; i++) addQuestion();
+  new bootstrap.Modal(document.getElementById('quizModal')).show();
+}
+
+function addQuestion() {
+  qCount++;
+  const id = 'q' + qCount;
+  const letters = ['A','B','C','D'];
+  document.getElementById('questions-container').insertAdjacentHTML('beforeend', `
+    <div class="bg-light rounded-3 p-3 mb-3" id="${id}">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <div class="fw-700 small">Question ${qCount}</div>
+        <button class="btn btn-outline-danger btn-sm" onclick="document.getElementById('${id}').remove()"><i class="bi bi-trash"></i></button>
+      </div>
+      <input type="text" class="form-control form-control-sm mb-2" placeholder="Énoncé de la question..." id="${id}-text">
+      ${[0,1,2,3].map(i => `<div class="input-group input-group-sm mb-1">
+        <span class="input-group-text">${letters[i]}</span>
+        <input type="text" class="form-control" placeholder="Option ${letters[i]}" id="${id}-opt-${i}">
+        <div class="input-group-text"><input class="form-check-input" type="radio" name="${id}-correct" value="${i}" ${i===0?'checked':''}></div>
+      </div>`).join('')}
+    </div>`);
+}
+
+async function saveQuiz() {
+  const title = document.getElementById('q-title').value.trim();
+  const lessonId = document.getElementById('q-lesson').value;
+  if (!title) { UI.toast('Le titre du quiz est obligatoire.', 'danger'); return; }
+  if (!lessonId) { UI.toast('Veuillez sélectionner une leçon.', 'danger'); return; }
+  const questionsData = [];
+  document.querySelectorAll('#questions-container > div[id^="q"]').forEach(qEl => {
+    const id = qEl.id;
+    const textEl = document.getElementById(id+'-text');
+    if (!textEl) return;
+    const text = textEl.value.trim();
+    if (!text) return;
+    const options = [0,1,2,3].map(i => ({
+      optionText: document.getElementById(id+'-opt-'+i).value.trim() || 'Option '+(i+1),
+      optionLetter: ['A','B','C','D'][i],
+      optionNumber: i+1,
+      isCorrect: false
+    }));
+    const correctIdx = parseInt(qEl.querySelector('input[type="radio"]:checked').value);
+    options[correctIdx].isCorrect = true;
+    questionsData.push({ questionText: text, options: new Set ? options : options });
+  });
+  if (questionsData.length < 5) { UI.toast('Minimum 5 questions requises (actuellement: '+questionsData.length+').', 'warning'); return; }
+  UI.loading(true);
+  try {
+    const quiz = await Http.post('/quizzes', {
+      title,
+      lessonId: parseInt(lessonId),
+      timeLimitMinutes: parseInt(document.getElementById('q-time').value)||30,
+      passingScore: parseInt(document.getElementById('q-pass').value)||70,
+      isPublished: true
+    });
+    // Create questions
+    for (const q of questionsData) {
+      await Http.post('/questions', { ...q, quizId: quiz.id, questionType: 'MCQ', points: 1 });
+    }
+    bootstrap.Modal.getInstance(document.getElementById('quizModal')).hide();
+    UI.loading(false);
+    UI.toast('Quiz créé avec ' + questionsData.length + ' questions !', 'success');
+    await loadQuiz();
+  } catch(e) { UI.loading(false); UI.toast('Erreur: ' + e.message, 'danger'); }
+}
+
+document.addEventListener('DOMContentLoaded', loadPage);
+</script>
+</body>
+</html>

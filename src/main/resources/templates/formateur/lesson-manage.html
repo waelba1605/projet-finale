@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Gérer les Leçons - E-Learning</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <!-- Navigation -->
+    <div th:replace="fragments/navbar.html"></div>
+
+    <div class="container-fluid py-4">
+        <div class="row mb-4">
+            <div class="col-md-6">
+                <h1 class="h3"><i class="fas fa-bookmark"></i> Gestion des Leçons</h1>
+            </div>
+            <div class="col-md-6 text-end">
+                <a href="/formateur/module-manage" class="btn btn-secondary">
+                    <i class="fas fa-arrow-left"></i> Retour aux Modules
+                </a>
+                <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#lessonModal">
+                    <i class="fas fa-plus"></i> Nouvelle Leçon
+                </button>
+            </div>
+        </div>
+
+        <!-- List des leçons -->
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">Leçons du module</h5>
+            </div>
+            <div class="card-body">
+                <div id="lessonsList">
+                    <p class="text-muted">Chargement...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Créer/Éditer Leçon -->
+    <div class="modal fade" id="lessonModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Nouvelle Leçon</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="lessonForm">
+                        <div class="mb-3">
+                            <label class="form-label">Titre *</label>
+                            <input type="text" class="form-control" id="lessonTitle" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Contenu</label>
+                            <textarea class="form-control" id="lessonContent" rows="5"></textarea>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <label class="form-label">Numéro de leçon</label>
+                                <input type="number" class="form-control" id="lessonNumber" value="1">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Durée (minutes)</label>
+                                <input type="number" class="form-control" id="durationMinutes" value="60">
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">URL Vidéo</label>
+                            <input type="text" class="form-control" id="videoUrl" placeholder="https://...">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-check-label">
+                                <input type="checkbox" class="form-check-input" id="lessonPublished">
+                                Publié
+                            </label>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+                    <button type="button" class="btn btn-primary" onclick="saveLesson()">Enregistrer</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const moduleId = new URLSearchParams(window.location.search).get('moduleId');
+
+        function loadLessons() {
+            if (!moduleId) {
+                alert('Module ID manquant');
+                window.location.href = '/formateur/module-manage';
+                return;
+            }
+
+            fetch(`/api/modules/${moduleId}/lessons`)
+                .then(r => r.json())
+                .then(lessons => {
+                    if (lessons.length === 0) {
+                        document.getElementById('lessonsList').innerHTML = '<p class="text-muted">Aucune leçon</p>';
+                        return;
+                    }
+
+                    let html = '<div class="row">';
+                    lessons.forEach(lesson => {
+                        html += `<div class="col-md-12 mb-3">
+                            <div class="card">
+                                <div class="card-body">
+                                    <div class="row">
+                                        <div class="col-md-8">
+                                            <h5>${lesson.lessonNumber}. ${lesson.title}</h5>
+                                            <p class="text-muted small">${lesson.content ? lesson.content.substring(0, 100) + '...' : 'Pas de contenu'}</p>
+                                            <small class="text-info">
+                                                <i class="fas fa-clock"></i> ${lesson.durationMinutes} min
+                                                ${lesson.videoUrl ? '<i class="fas fa-video ms-2"></i> Vidéo' : ''}
+                                            </small>
+                                        </div>
+                                        <div class="col-md-4 text-end">
+                                            <button class="btn btn-sm btn-info" onclick="editLesson(${lesson.id})">
+                                                <i class="fas fa-edit"></i> Éditer
+                                            </button>
+                                            <button class="btn btn-sm btn-danger" onclick="deleteLesson(${lesson.id})">
+                                                <i class="fas fa-trash"></i> Supprimer
+                                            </button>
+                                            <button class="btn btn-sm btn-success mt-2" onclick="goToQuiz(${lesson.id})">
+                                                <i class="fas fa-question-circle"></i> Quiz
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>`;
+                    });
+                    html += '</div>';
+                    document.getElementById('lessonsList').innerHTML = html;
+                })
+                .catch(err => {
+                    console.error(err);
+                    document.getElementById('lessonsList').innerHTML = '<div class="alert alert-danger">Erreur de chargement</div>';
+                });
+        }
+
+        function saveLesson() {
+            const lessonData = {
+                title: document.getElementById('lessonTitle').value,
+                content: document.getElementById('lessonContent').value,
+                lessonNumber: parseInt(document.getElementById('lessonNumber').value),
+                durationMinutes: parseInt(document.getElementById('durationMinutes').value),
+                videoUrl: document.getElementById('videoUrl').value,
+                isPublished: document.getElementById('lessonPublished').checked
+            };
+
+            fetch(`/api/modules/${moduleId}/lessons`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(lessonData)
+            })
+            .then(r => r.json())
+            .then(data => {
+                alert('Leçon créée!');
+                bootstrap.Modal.getInstance(document.getElementById('lessonModal')).hide();
+                document.getElementById('lessonForm').reset();
+                loadLessons();
+            })
+            .catch(err => alert('Erreur: ' + err));
+        }
+
+        function deleteLesson(lessonId) {
+            if (confirm('Êtes-vous sûr?')) {
+                fetch(`/api/modules/${moduleId}/lessons/${lessonId}`, {method: 'DELETE'})
+                    .then(() => {
+                        alert('Leçon supprimée');
+                        loadLessons();
+                    })
+                    .catch(err => alert('Erreur: ' + err));
+            }
+        }
+
+        function goToQuiz(lessonId) {
+            window.location.href = `/formateur/quiz-manage?lessonId=${lessonId}`;
+        }
+
+        // Load on page load
+        document.addEventListener('DOMContentLoaded', loadLessons);
+    </script>
+</body>
+</html>

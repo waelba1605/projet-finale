@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="fr">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Catalogue — EduFST</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
+  <link th:href="@{/css/main.css}" rel="stylesheet">
+</head>
+<body>
+<nav class="navbar navbar-main navbar-expand-lg">
+  <div class="container">
+    <a class="navbar-brand navbar-brand-logo" href="/">🎓 EduFST</a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navMenu"><span class="navbar-toggler-icon"></span></button>
+    <div class="collapse navbar-collapse" id="navMenu">
+      <ul class="navbar-nav me-auto">
+        <li class="nav-item"><a class="nav-link active fw-600" href="/catalogue"><i class="bi bi-grid me-1"></i>Catalogue</a></li>
+      </ul>
+      <div id="nav-user-area" class="d-flex align-items-center gap-2"></div>
+    </div>
+  </div>
+</nav>
+
+<div class="bg-primary bg-opacity-10 border-bottom py-4">
+  <div class="container">
+    <h2 class="fw-800 mb-1">Catalogue des cours</h2>
+    <p class="text-muted mb-0">Découvrez tous nos cours disponibles</p>
+  </div>
+</div>
+
+<div class="container py-4">
+  <!-- SEARCH & FILTERS -->
+  <div class="search-bar">
+    <div class="row g-3 align-items-end">
+      <div class="col-md-5">
+        <label class="form-label fw-600 small">Recherche</label>
+        <div class="input-group">
+          <span class="input-group-text"><i class="bi bi-search"></i></span>
+          <input type="text" id="search-input" class="form-control" placeholder="Titre, description...">
+        </div>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label fw-600 small">Catégorie</label>
+        <select id="filter-category" class="form-select">
+          <option value="">Toutes les catégories</option>
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label fw-600 small">Niveau</label>
+        <select id="filter-level" class="form-select">
+          <option value="">Tous les niveaux</option>
+          <option value="BEGINNER">Débutant</option>
+          <option value="INTERMEDIATE">Intermédiaire</option>
+          <option value="ADVANCED">Avancé</option>
+        </select>
+      </div>
+      <div class="col-md-2">
+        <button class="btn btn-primary w-100" onclick="applyFilters()"><i class="bi bi-funnel me-1"></i>Filtrer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RESULTS -->
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <span class="text-muted" id="results-count">Chargement...</span>
+    <select id="sort-select" class="form-select form-select-sm w-auto" onchange="applyFilters()">
+      <option value="newest">Plus récents</option>
+      <option value="title">Alphabétique</option>
+    </select>
+  </div>
+
+  <div class="row" id="courses-grid">
+    <div class="col-12 text-center py-5"><div class="spinner-border text-primary"></div></div>
+  </div>
+
+  <!-- PAGINATION -->
+  <nav id="pagination-nav" class="mt-4" style="display:none">
+    <ul class="pagination justify-content-center" id="pagination"></ul>
+  </nav>
+</div>
+
+<footer class="bg-dark text-white py-4 mt-5">
+  <div class="container text-center">
+    <div class="text-muted small">🎓 EduFST — FST Tunis · Master STR · 2025/2026</div>
+  </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script th:src="@{/js/app.js}"></script>
+<script>
+let allCourses = [];
+let currentPage = 0;
+const PAGE_SIZE = 9;
+
+async function loadCourses() {
+  try {
+    allCourses = await Http.get('/courses');
+    const cats = [...new Set(allCourses.map(c => c.category).filter(Boolean))];
+    const catSel = document.getElementById('filter-category');
+    cats.forEach(c => { const o = document.createElement('option'); o.value=c; o.textContent=c; catSel.appendChild(o); });
+
+    // Pre-fill from URL params
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('category')) catSel.value = params.get('category');
+    if (params.get('level')) document.getElementById('filter-level').value = params.get('level');
+    if (params.get('search')) document.getElementById('search-input').value = params.get('search');
+
+    applyFilters();
+  } catch(e) {
+    document.getElementById('courses-grid').innerHTML = '<div class="col-12 text-center text-danger py-5"><i class="bi bi-exclamation-triangle fs-1 d-block mb-2"></i>Impossible de charger les cours.</div>';
+  }
+}
+
+function applyFilters() {
+  const search = document.getElementById('search-input').value.toLowerCase();
+  const category = document.getElementById('filter-category').value;
+  const level = document.getElementById('filter-level').value;
+  const sort = document.getElementById('sort-select').value;
+
+  let filtered = allCourses.filter(c => {
+    if (search && !c.title.toLowerCase().includes(search) && !(c.description||'').toLowerCase().includes(search)) return false;
+    if (category && c.category !== category) return false;
+    if (level && c.level !== level) return false;
+    return true;
+  });
+
+  if (sort === 'title') filtered.sort((a,b) => a.title.localeCompare(b.title));
+  else filtered.sort((a,b) => new Date(b.createdAt||0) - new Date(a.createdAt||0));
+
+  document.getElementById('results-count').textContent = `${filtered.length} cours trouvé${filtered.length>1?'s':''}`;
+  currentPage = 0;
+  renderPage(filtered);
+}
+
+function renderPage(courses) {
+  const grid = document.getElementById('courses-grid');
+  const start = currentPage * PAGE_SIZE;
+  const page = courses.slice(start, start + PAGE_SIZE);
+
+  if (page.length === 0) {
+    grid.innerHTML = '<div class="col-12 text-center py-5 text-muted"><i class="bi bi-search fs-1 d-block mb-3 opacity-25"></i><h5>Aucun cours trouvé</h5><p>Essayez de modifier vos critères de recherche.</p></div>';
+    document.getElementById('pagination-nav').style.display = 'none';
+    return;
+  }
+
+  grid.innerHTML = page.map(c => renderCourseCard(c)).join('');
+
+  // Pagination
+  const totalPages = Math.ceil(courses.length / PAGE_SIZE);
+  const pagNav = document.getElementById('pagination-nav');
+  if (totalPages > 1) {
+    pagNav.style.display = '';
+    document.getElementById('pagination').innerHTML = Array.from({length:totalPages},(_,i)=>
+      `<li class="page-item ${i===currentPage?'active':''}"><a class="page-link" href="#" onclick="goPage(${i},event)">${i+1}</a></li>`
+    ).join('');
+    // Store current filtered for pagination
+    pagNav._courses = courses;
+  } else pagNav.style.display = 'none';
+}
+
+function goPage(p, e) {
+  e.preventDefault();
+  currentPage = p;
+  const nav = document.getElementById('pagination-nav');
+  renderPage(nav._courses);
+  window.scrollTo(0,0);
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  UI.initNavbar();
+  loadCourses();
+  document.getElementById('search-input').addEventListener('keypress', e => { if(e.key==='Enter') applyFilters(); });
+});
+</script>
+</body>
+</html>
